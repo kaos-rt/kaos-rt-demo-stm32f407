@@ -127,12 +127,7 @@ int main(void)
   /* USER CODE BEGIN 2 */
   start_fsm();
   (void)set_fsm(FSM_Uptime, fsm_print_uptime);
-
-  const fsm_timer_id_t timer = add_periodical_timer(FSM_Uptime, fsm_duration_from_ms(1000U), to_events_set(Sys_Timeout));
-  if (fsm_timer_is_valid(timer) == 0U)
-  {
-    Error_Handler();
-  }
+  (void)add_periodical_timer(FSM_Uptime, fsm_duration_from_ms(1000U), to_events_set(Sys_Timeout));
 
   /* USER CODE END 2 */
 
