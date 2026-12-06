@@ -4,7 +4,8 @@
 
 This demo project targets the STM32F407ZET6 Black Board and uses STM32CubeMX,
 STM32 HAL, and CMake. A KAOS-RT state machine reports uptime once per
-second over RTT through ST-Link and the standard SWD connection.
+second over RTT through ST-Link by default. USART1 TX DMA is also
+available as a build option.
 
 ## Build
 
@@ -86,6 +87,27 @@ to a 64-byte RTT ring buffer. The reader requests one line at a time, so
 there is no backlog of uptime messages while it is closed. On connection
 the reader synchronizes first and shows only fresh replies. Use one reader
 at a time and press **Ctrl+C** to close it. See the [OpenOCD RTT documentation](https://openocd.org/doc-release/html/General-Commands.html).
+
+## View output over USART1
+
+Select UART at configure time and flash the rebuilt ELF:
+
+```sh
+cmake --preset Debug -DKAOS_PRINTF_UART=ON
+cmake --build --preset Debug
+```
+
+Use a 3.3 V USB-to-UART adapter. Connect PA9 (TX) to the adapter's RX,
+PA10 (RX) to TX, and connect the grounds. Open the serial port at
+**115200, 8N1**, with flow control disabled. PA9 and GND are sufficient
+for reading the output.
+
+`printf()` copies each line into a static buffer and starts USART1 TX
+through DMA2 Stream 7, Channel 4. The USART1 completion interrupt
+posts `Sys_UartTxDone`. The uptime state machine handles the event
+and releases the buffer. A write made while the buffer is busy is dropped.
+
+To switch back to RTT, configure with `-DKAOS_PRINTF_UART=OFF` and rebuild.
 
 ## License
 
