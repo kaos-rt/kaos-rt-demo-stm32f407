@@ -1,0 +1,19 @@
+# Store and check out text with LF on all platforms.
+* text=auto eol=lf
+
+# Firmware sources and build configuration
+*.c text
+*.h text
+*.cpp text
+*.hpp text
+*.[sS] text
+*.ld text
+*.ioc text
+*.cmake text
+CMakeLists.txt text
+
+# Binary libraries and firmware images
+*.a binary
+*.lib binary
+*.elf binary
+*.bin binary

@@ -1,0 +1,21 @@
+# CMake build output and local presets
+/build/
+/CMakeUserPresets.json
+
+# CubeMX temporary files
+/mx.scratch
+
+# Compiler and linker output
+*.o
+*.obj
+*.d
+*.su
+*.elf
+*.hex
+*.bin
+*.map
+*.lst
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
