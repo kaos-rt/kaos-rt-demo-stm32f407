@@ -23,8 +23,9 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include <inttypes.h>
 #include <stdbool.h>
-#include <string.h>
+#include <stdio.h>
 
 #include "fsm.h"
 
@@ -51,6 +52,7 @@ TIM_HandleTypeDef htim2;
 
 /* USER CODE BEGIN PV */
 static char rtt_buffer[RTT_BUFFER_SIZE];
+static char stdout_line[sizeof("uptime: 4294967295 s\n")];
 
 /* RTT control block with one channel from MCU to host. */
 static struct
@@ -125,6 +127,8 @@ int main(void)
   MX_GPIO_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
+  /* Flush each uptime line to RTT in a single write. */
+  (void)setvbuf(stdout, stdout_line, _IOLBF, sizeof(stdout_line));
   start_fsm();
   (void)set_fsm(FSM_Uptime, fsm_print_uptime);
   (void)add_periodical_timer(FSM_Uptime, fsm_duration_from_ms(1000U), to_events_set(Sys_Timeout));
@@ -270,55 +274,36 @@ void fsm_port_time_init(void)
   started = true;
 }
 
-static void rtt_write_line(const char *line, uint32_t length)
+int _write(int file, char *data, int length)
 {
+  (void)file;
   uint32_t offset = rtt.up.write_offset;
   const uint32_t free = (rtt.up.read_offset - offset - 1U) & (RTT_BUFFER_SIZE - 1U);
 
-  if (length > free)
+  if ((uint32_t)length > free)
   {
-    return;
+    /* Drop this write without setting a stream error. */
+    return length;
   }
 
-  for (uint32_t i = 0; i < length; ++i)
+  for (int i = 0; i < length; ++i)
   {
-    rtt_buffer[offset] = line[i];
+    rtt_buffer[offset] = data[i];
     offset = (offset + 1U) & (RTT_BUFFER_SIZE - 1U);
   }
 
-  /* Publish the complete line before the debugger sees the new offset. */
+  /* Publish the bytes before the debugger sees the new offset. */
   __DMB();
   rtt.up.write_offset = offset;
-}
-
-static void print_uptime(void)
-{
-  uint32_t seconds = (uint32_t)(port_uptime_usec() / UINT64_C(1000000));
-  const char prefix[] = "uptime: ";
-  char line[sizeof("uptime: 4294967295 s\n") - 1U];
-  char *const end = line + sizeof(line);
-  char *begin = end;
-
-  /* Build the line backwards so the decimal number has no leading zeros. */
-  *--begin = '\n';
-  *--begin = 's';
-  *--begin = ' ';
-  do
-  {
-    *--begin = (char)('0' + seconds % 10U);
-    seconds /= 10U;
-  } while (seconds != 0U);
-
-  begin -= sizeof(prefix) - 1U;
-  memcpy(begin, prefix, sizeof(prefix) - 1U);
-  rtt_write_line(begin, (uint32_t)(end - begin));
+  return length;
 }
 
 static uint32_t fsm_print_uptime(uint32_t state, fsm_events_t events)
 {
   if (have_event(events, Sys_Timeout) != 0U)
   {
-    print_uptime();
+    const uint32_t seconds = (uint32_t)(port_uptime_usec() / UINT64_C(1000000));
+    printf("uptime: %" PRIu32 " s\n", seconds);
   }
 
   return state;

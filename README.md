@@ -59,9 +59,8 @@ You should see lines such as `uptime: 1 s`. RTT uses SWDIO and SWCLK through
 ST-Link. There is no terminal baud rate to configure.
 
 In [main.c](Core/Src/main.c), one periodic KAOS-RT timer posts `Sys_Timeout`
-to `FSM_Uptime`. The callback formats a line and attempts to copy it to a
-64-byte RTT ring buffer. If there is insufficient room, it drops the entire
-line and returns immediately. The firmware continues running with no debugger
+to `FSM_Uptime`. The callback uses `printf()`, and `_write()` copies each line to the
+64-byte RTT ring buffer. If the line does not fit, `_write()` drops it immediately. The firmware continues running with no debugger
 attached. See the [OpenOCD RTT documentation](https://openocd.org/doc-release/html/General-Commands.html).
 
 ## License
