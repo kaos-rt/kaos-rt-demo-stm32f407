@@ -49,19 +49,21 @@ and 8 µs logical ticks (125 kHz).
    openocd -f openocd-rtt.cfg
    ```
 
-3. Open the output in another terminal:
+3. Open a second terminal in VS Code and run the Python 3 reader:
 
    ```sh
-   nc 127.0.0.1 9090
+   python3 read-rtt.py
    ```
 
 You should see lines such as `uptime: 1 s`. RTT uses SWDIO and SWCLK through
 ST-Link. There is no terminal baud rate to configure.
 
 In [main.c](Core/Src/main.c), one periodic KAOS-RT timer posts `Sys_Timeout`
-to `FSM_Uptime`. The callback uses `printf()`, and `_write()` copies each line to the
-64-byte RTT ring buffer. If the line does not fit, `_write()` drops it immediately. The firmware continues running with no debugger
-attached. See the [OpenOCD RTT documentation](https://openocd.org/doc-release/html/General-Commands.html).
+to `FSM_Uptime`. The callback calls `printf()`, and `_write()` passes its output
+to a 64-byte RTT ring buffer. The reader requests one line at a time, so
+there is no backlog of uptime messages while it is closed. On connection
+the reader synchronizes first and shows only fresh replies. Use one reader
+at a time and press **Ctrl+C** to close it. See the [OpenOCD RTT documentation](https://openocd.org/doc-release/html/General-Commands.html).
 
 ## License
 

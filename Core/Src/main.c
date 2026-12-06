@@ -39,6 +39,7 @@
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
 #define RTT_BUFFER_SIZE 64U
+#define RTT_REQUEST_SIZE 8U
 
 /* USER CODE END PD */
 
@@ -52,32 +53,43 @@ TIM_HandleTypeDef htim2;
 
 /* USER CODE BEGIN PV */
 static char rtt_buffer[RTT_BUFFER_SIZE];
+static volatile char rtt_requests[RTT_REQUEST_SIZE];
 static char stdout_line[sizeof("uptime: 4294967295 s\n")];
 
-/* RTT control block with one channel from MCU to host. */
+typedef struct
+{
+  const char *name;
+  volatile char *buffer;
+  uint32_t size;
+  volatile uint32_t write_offset;
+  volatile uint32_t read_offset;
+  uint32_t flags;
+} rtt_channel_t;
+
+/* RTT channel 0 carries requests to the MCU and printf output back. */
 static struct
 {
   char id[16];
   uint32_t up_count;
   uint32_t down_count;
-  struct
-  {
-    const char *name;
-    char *buffer;
-    uint32_t size;
-    volatile uint32_t write_offset;
-    volatile uint32_t read_offset;
-    uint32_t flags;
-  } up;
+  rtt_channel_t up;
+  rtt_channel_t down;
 } rtt =
 {
   .id = "SEGGER RTT",
   .up_count = 1U,
+  .down_count = 1U,
   .up =
   {
     .name = "Terminal",
     .buffer = rtt_buffer,
     .size = sizeof(rtt_buffer),
+  },
+  .down =
+  {
+    .name = "Requests",
+    .buffer = rtt_requests,
+    .size = sizeof(rtt_requests),
   },
 };
 
@@ -277,14 +289,30 @@ void fsm_port_time_init(void)
 int _write(int file, char *data, int length)
 {
   (void)file;
+  const uint32_t request_end = rtt.down.write_offset;
+
+  if (rtt.down.read_offset == request_end || length <= 0)
+  {
+    return length;
+  }
+
+  /* Reply once to the newest request and discard superseded requests. */
+  __DMB();
+  const char request = rtt_requests[(request_end - 1U) & (RTT_REQUEST_SIZE - 1U)];
+  __DMB();
+  rtt.down.read_offset = request_end;
+
   uint32_t offset = rtt.up.write_offset;
   const uint32_t free = (rtt.up.read_offset - offset - 1U) & (RTT_BUFFER_SIZE - 1U);
 
-  if ((uint32_t)length > free)
+  if ((uint32_t)length >= free)
   {
     /* Drop this write without setting a stream error. */
     return length;
   }
+
+  rtt_buffer[offset] = request;
+  offset = (offset + 1U) & (RTT_BUFFER_SIZE - 1U);
 
   for (int i = 0; i < length; ++i)
   {
@@ -300,7 +328,7 @@ int _write(int file, char *data, int length)
 
 static uint32_t fsm_print_uptime(uint32_t state, fsm_events_t events)
 {
-  if (have_event(events, Sys_Timeout) != 0U)
+  if (have_event(events, Sys_Timeout) != 0U && rtt.down.read_offset != rtt.down.write_offset)
   {
     const uint32_t seconds = (uint32_t)(port_uptime_usec() / UINT64_C(1000000));
     printf("uptime: %" PRIu32 " s\n", seconds);
