@@ -41,6 +41,7 @@ add_subdirectory(cmake/stm32cubemx)
 
 set(KAOS "${CMAKE_CURRENT_SOURCE_DIR}/Third-party/kaos-rt")
 option(KAOS_BITBAND_EVENTS "Post single events through STM32F407 SRAM bit-band" ON)
+option(KAOS_PRINTF_UART "Send printf through USART1 TX DMA instead of RTT" OFF)
 set_property(TARGET ${CMAKE_PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/STM32F407xx_FLASH.ld")
 
@@ -64,6 +65,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     FSM_TICK_FREQ_HZ=125000U
     FSM_TIMER_COUNT=1U
+    KAOS_PRINTF_UART=$<BOOL:${KAOS_PRINTF_UART}>
     $<$<BOOL:${KAOS_BITBAND_EVENTS}>:FSM_PORT_BITBAND_EVENTS=1>
 )
 

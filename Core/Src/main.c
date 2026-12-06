@@ -2,7 +2,7 @@
 /**
   ******************************************************************************
   * @file           : main.c
-  * @brief          : KAOS-RT uptime demo with RTT output over SWD
+  * @brief          : KAOS-RT uptime demo with RTT or USART1 DMA output
   ******************************************************************************
   * The KAOS-RT demo additions are licensed under Apache-2.0.
   *
@@ -26,6 +26,7 @@
 #include <inttypes.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "fsm.h"
 
@@ -38,8 +39,14 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-#define RTT_BUFFER_SIZE 64U
+#define PRINTF_BUFFER_SIZE 64U
+
+#if (KAOS_PRINTF_UART != 0)
+#define PRINTF_LINE_END "\r\n"
+#else
+#define PRINTF_LINE_END "\n"
 #define RTT_REQUEST_SIZE 8U
+#endif
 
 /* USER CODE END PD */
 
@@ -51,10 +58,18 @@
 /* Private variables ---------------------------------------------------------*/
 TIM_HandleTypeDef htim2;
 
+UART_HandleTypeDef huart1;
+DMA_HandleTypeDef hdma_usart1_tx;
+
 /* USER CODE BEGIN PV */
-static char rtt_buffer[RTT_BUFFER_SIZE];
+static char stdout_line[sizeof("uptime: 4294967295 s" PRINTF_LINE_END)];
+
+#if (KAOS_PRINTF_UART != 0)
+static uint8_t uart_tx_buffer[PRINTF_BUFFER_SIZE];
+static bool uart_tx_busy;
+#else
+static char rtt_buffer[PRINTF_BUFFER_SIZE];
 static volatile char rtt_requests[RTT_REQUEST_SIZE];
-static char stdout_line[sizeof("uptime: 4294967295 s\n")];
 
 typedef struct
 {
@@ -93,12 +108,16 @@ static struct
   },
 };
 
+#endif
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
+static void MX_DMA_Init(void);
 static void MX_TIM2_Init(void);
+static void MX_USART1_UART_Init(void);
 /* USER CODE BEGIN PFP */
 static uint32_t fsm_print_uptime(uint32_t state, fsm_events_t events);
 
@@ -138,8 +157,13 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_TIM2_Init();
+  if (KAOS_PRINTF_UART != 0)
+  {
+    MX_DMA_Init();
+    MX_USART1_UART_Init();
+  }
   /* USER CODE BEGIN 2 */
-  /* Flush each uptime line to RTT in a single write. */
+  /* Pass each complete line to _write(). */
   (void)setvbuf(stdout, stdout_line, _IOLBF, sizeof(stdout_line));
   start_fsm();
   (void)set_fsm(FSM_Uptime, fsm_print_uptime);
@@ -247,6 +271,55 @@ static void MX_TIM2_Init(void)
 }
 
 /**
+  * @brief USART1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_USART1_UART_Init(void)
+{
+
+  /* USER CODE BEGIN USART1_Init 0 */
+
+  /* USER CODE END USART1_Init 0 */
+
+  /* USER CODE BEGIN USART1_Init 1 */
+
+  /* USER CODE END USART1_Init 1 */
+  huart1.Instance = USART1;
+  huart1.Init.BaudRate = 115200;
+  huart1.Init.WordLength = UART_WORDLENGTH_8B;
+  huart1.Init.StopBits = UART_STOPBITS_1;
+  huart1.Init.Parity = UART_PARITY_NONE;
+  huart1.Init.Mode = UART_MODE_TX_RX;
+  huart1.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+  huart1.Init.OverSampling = UART_OVERSAMPLING_16;
+  if (HAL_UART_Init(&huart1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN USART1_Init 2 */
+
+  /* USER CODE END USART1_Init 2 */
+
+}
+
+/**
+  * Enable DMA controller clock
+  */
+static void MX_DMA_Init(void)
+{
+
+  /* DMA controller clock enable */
+  __HAL_RCC_DMA2_CLK_ENABLE();
+
+  /* DMA interrupt init */
+  /* DMA2_Stream7_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA2_Stream7_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(DMA2_Stream7_IRQn);
+
+}
+
+/**
   * @brief GPIO Initialization Function
   * @param None
   * @retval None
@@ -286,6 +359,44 @@ void fsm_port_time_init(void)
   started = true;
 }
 
+#if (KAOS_PRINTF_UART != 0)
+void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
+{
+  if (huart == &huart1)
+  {
+    (void)append_event(FSM_Uptime, Sys_UartTxDone);
+  }
+}
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+  if (huart == &huart1 && (HAL_UART_GetError(huart) & HAL_UART_ERROR_DMA) != 0U
+      && HAL_DMA_GetState(huart->hdmatx) == HAL_DMA_STATE_READY)
+  {
+    (void)append_event(FSM_Uptime, Sys_UartTxDone);
+  }
+}
+
+int _write(int file, char *data, int length)
+{
+  (void)file;
+  if (uart_tx_busy || length <= 0 || (uint32_t)length > sizeof(uart_tx_buffer))
+  {
+    return length;
+  }
+
+  memcpy(uart_tx_buffer, data, (size_t)length);
+  /* Publish the bytes in SRAM before the DMA controller reads them. */
+  __DMB();
+  uart_tx_busy = true;
+  if (HAL_UART_Transmit_DMA(&huart1, uart_tx_buffer, (uint16_t)length) != HAL_OK)
+  {
+    uart_tx_busy = false;
+  }
+
+  return length;
+}
+#else
 int _write(int file, char *data, int length)
 {
   (void)file;
@@ -303,7 +414,7 @@ int _write(int file, char *data, int length)
   rtt.down.read_offset = request_end;
 
   uint32_t offset = rtt.up.write_offset;
-  const uint32_t free = (rtt.up.read_offset - offset - 1U) & (RTT_BUFFER_SIZE - 1U);
+  const uint32_t free = (rtt.up.read_offset - offset - 1U) & (PRINTF_BUFFER_SIZE - 1U);
 
   if ((uint32_t)length >= free)
   {
@@ -312,12 +423,12 @@ int _write(int file, char *data, int length)
   }
 
   rtt_buffer[offset] = request;
-  offset = (offset + 1U) & (RTT_BUFFER_SIZE - 1U);
+  offset = (offset + 1U) & (PRINTF_BUFFER_SIZE - 1U);
 
   for (int i = 0; i < length; ++i)
   {
     rtt_buffer[offset] = data[i];
-    offset = (offset + 1U) & (RTT_BUFFER_SIZE - 1U);
+    offset = (offset + 1U) & (PRINTF_BUFFER_SIZE - 1U);
   }
 
   /* Publish the bytes before the debugger sees the new offset. */
@@ -325,13 +436,26 @@ int _write(int file, char *data, int length)
   rtt.up.write_offset = offset;
   return length;
 }
+#endif
 
 static uint32_t fsm_print_uptime(uint32_t state, fsm_events_t events)
 {
-  if (have_event(events, Sys_Timeout) != 0U && rtt.down.read_offset != rtt.down.write_offset)
+#if (KAOS_PRINTF_UART != 0)
+  if (have_event(events, Sys_UartTxDone) != 0U)
+  {
+    uart_tx_busy = false;
+  }
+#else
+  if (rtt.down.read_offset == rtt.down.write_offset)
+  {
+    return state;
+  }
+#endif
+
+  if (have_event(events, Sys_Timeout) != 0U)
   {
     const uint32_t seconds = (uint32_t)(port_uptime_usec() / UINT64_C(1000000));
-    printf("uptime: %" PRIu32 " s\n", seconds);
+    printf("uptime: %" PRIu32 " s" PRINTF_LINE_END, seconds);
   }
 
   return state;

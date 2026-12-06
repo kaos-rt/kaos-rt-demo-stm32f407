@@ -21,6 +21,9 @@ typedef enum
 typedef enum
 {
     Sys_Timeout = 0,
+#if (KAOS_PRINTF_UART != 0)
+    Sys_UartTxDone,
+#endif
 
     FSM_EVENT_COUNT
 } fsm_event_t;
