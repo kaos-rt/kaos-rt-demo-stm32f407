@@ -1,0 +1,73 @@
+# KAOS-RT demo for STM32F407
+
+**English** · [Русский](README.ru.md)
+
+This demo project targets the STM32F407ZET6 Black Board and uses STM32CubeMX,
+STM32 HAL, and CMake. A KAOS-RT state machine reports uptime once per
+second over RTT through ST-Link and the standard SWD connection.
+
+## Build
+
+Clone the repository with its KAOS-RT submodule:
+
+```sh
+git clone --recurse-submodules https://github.com/kaos-rt/kaos-rt-demo-stm32f407.git
+cd kaos-rt-demo-stm32f407
+```
+
+For an existing checkout, run `git submodule update --init`.
+
+Open the project root in VS Code and select the `Debug` CMake configure preset.
+To build from a terminal, make CMake, Ninja, and `arm-none-eabi-gcc` available
+on `PATH`, then run:
+
+```sh
+cmake --preset Debug
+cmake --build --preset Debug
+```
+
+The build was verified with GNU Tools for STM32 (GCC 15.3.1). The output is
+`build/Debug/kaos-rt-demo-stm32f407.elf`. Use the `Release` preset for an optimized
+build.
+
+## Board configuration
+
+Open [the .ioc file](kaos-rt-demo-stm32f407.ioc) in STM32CubeMX to edit the board
+configuration. The project uses an 8 MHz HSE and a 168 MHz system clock. TIM2 is
+configured for a 1 µs count and has its global interrupt enabled. SysTick
+provides the HAL time base. KAOS-RT uses TIM2 for both microsecond uptime
+and 8 µs logical ticks (125 kHz).
+
+## View uptime
+
+1. Flash the ELF and let the firmware run. End the IDE debug session so
+   OpenOCD can use ST-Link.
+2. Install OpenOCD 0.12 or later (`brew install open-ocd` on macOS).
+   Run this from the project root:
+
+   ```sh
+   openocd -f openocd-rtt.cfg
+   ```
+
+3. Open the output in another terminal:
+
+   ```sh
+   nc 127.0.0.1 9090
+   ```
+
+You should see lines such as `uptime: 1 s`. RTT uses SWDIO and SWCLK through
+ST-Link. There is no terminal baud rate to configure.
+
+In [main.c](Core/Src/main.c), one periodic KAOS-RT timer posts `Sys_Timeout`
+to `FSM_Uptime`. The callback formats a line and attempts to copy it to a
+64-byte RTT ring buffer. If there is insufficient room, it drops the entire
+line and returns immediately. The firmware continues running with no debugger
+attached. See the [OpenOCD RTT documentation](https://openocd.org/doc-release/html/General-Commands.html).
+
+## License
+
+Original demo code and documentation are licensed under the
+[Apache License 2.0](LICENSE). The STM32CubeMX-generated files, STM32 HAL,
+and CMSIS retain their copyright notices and applicable license terms.
+See the [STM32 HAL license](Drivers/STM32F4xx_HAL_Driver/LICENSE.txt) and
+[CMSIS license](Drivers/CMSIS/LICENSE.txt).

@@ -6,7 +6,7 @@
 /* Application-owned static slots; lower values run earlier in each dispatcher pass. */
 typedef enum
 {
-    FSM_Controller,
+    FSM_Uptime,
 
     FSM_LAST
 } fsm_id_t;
@@ -14,9 +14,7 @@ typedef enum
 /* Event indices map directly to the per-FSM 32-bit event bitmap. */
 typedef enum
 {
-    Sys_GeneralEvent = 0,
-    Sys_Fault,
-    Sys_Timeout,
+    Sys_Timeout = 0,
 
     FSM_EVENT_COUNT
 } fsm_event_t;

@@ -58,6 +58,7 @@ target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     FSM_TICK_FREQ_HZ=125000U
+    FSM_TIMER_COUNT=1U
 )
 
 # Remove wrong libob.a library dependency when using cpp files

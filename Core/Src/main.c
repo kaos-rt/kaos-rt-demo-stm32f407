@@ -22,6 +22,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include <stdbool.h>
+#include <string.h>
 
 #include "fsm.h"
 
@@ -34,6 +35,7 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#define RTT_BUFFER_SIZE 64U
 
 /* USER CODE END PD */
 
@@ -46,6 +48,34 @@
 TIM_HandleTypeDef htim2;
 
 /* USER CODE BEGIN PV */
+static char rtt_buffer[RTT_BUFFER_SIZE];
+
+/* RTT control block with one channel from MCU to host. */
+static struct
+{
+  char id[16];
+  uint32_t up_count;
+  uint32_t down_count;
+  struct
+  {
+    const char *name;
+    char *buffer;
+    uint32_t size;
+    volatile uint32_t write_offset;
+    volatile uint32_t read_offset;
+    uint32_t flags;
+  } up;
+} rtt =
+{
+  .id = "SEGGER RTT",
+  .up_count = 1U,
+  .up =
+  {
+    .name = "Terminal",
+    .buffer = rtt_buffer,
+    .size = sizeof(rtt_buffer),
+  },
+};
 
 /* USER CODE END PV */
 
@@ -54,51 +84,12 @@ void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_TIM2_Init(void);
 /* USER CODE BEGIN PFP */
+static uint32_t fsm_print_uptime(uint32_t state, fsm_events_t events);
 
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-void fsm_port_time_init(void)
-{
-  static bool started;
-  RCC_ClkInitTypeDef clocks;
-  uint32_t flash_latency;
-
-  /* Restarting KAOS keeps the running TIM2 epoch. */
-  if (started)
-  {
-    return;
-  }
-
-  HAL_RCC_GetClockConfig(&clocks, &flash_latency);
-  uint32_t timer_clock_hz = HAL_RCC_GetPCLK1Freq();
-
-  /* On STM32F407, TIM2 gets twice PCLK1 when APB1 is divided. */
-  if (clocks.APB1CLKDivider != RCC_HCLK_DIV1)
-  {
-    timer_clock_hz *= 2U;
-  }
-
-  if (htim2.Init.CounterMode != TIM_COUNTERMODE_UP ||
-      htim2.Init.Period != UINT32_MAX ||
-      timer_clock_hz % FSM_PORT_TIME_SOURCE_HZ != 0U ||
-      timer_clock_hz / FSM_PORT_TIME_SOURCE_HZ != htim2.Init.Prescaler + 1U)
-  {
-    Error_Handler();
-  }
-
-  /* HAL timer initialization can leave an update flag pending. */
-  __HAL_TIM_CLEAR_FLAG(&htim2, TIM_FLAG_UPDATE);
-
-  if (HAL_TIM_Base_Start_IT(&htim2) != HAL_OK)
-  {
-    Error_Handler();
-  }
-
-  started = true;
-}
-
 /* USER CODE END 0 */
 
 /**
@@ -133,6 +124,13 @@ int main(void)
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
   start_fsm();
+  (void)set_fsm(FSM_Uptime, fsm_print_uptime);
+
+  const fsm_timer_id_t timer = add_periodical_timer(FSM_Uptime, fsm_duration_from_ms(1000U), to_events_set(Sys_Timeout));
+  if (fsm_timer_is_valid(timer) == 0U)
+  {
+    Error_Handler();
+  }
 
   /* USER CODE END 2 */
 
@@ -256,6 +254,78 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+void fsm_port_time_init(void)
+{
+  static bool started;
+  if (started)
+  {
+    return;
+  }
+
+  /* Clear the update flag left by CubeMX's timer initialization. */
+  __HAL_TIM_CLEAR_FLAG(&htim2, TIM_FLAG_UPDATE);
+
+  if (HAL_TIM_Base_Start_IT(&htim2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  started = true;
+}
+
+static void rtt_write_line(const char *line, uint32_t length)
+{
+  uint32_t offset = rtt.up.write_offset;
+  const uint32_t free = (rtt.up.read_offset - offset - 1U) & (RTT_BUFFER_SIZE - 1U);
+
+  if (length > free)
+  {
+    return;
+  }
+
+  for (uint32_t i = 0; i < length; ++i)
+  {
+    rtt_buffer[offset] = line[i];
+    offset = (offset + 1U) & (RTT_BUFFER_SIZE - 1U);
+  }
+
+  /* Publish the complete line before the debugger sees the new offset. */
+  __DMB();
+  rtt.up.write_offset = offset;
+}
+
+static void print_uptime(void)
+{
+  uint32_t seconds = (uint32_t)(port_uptime_usec() / UINT64_C(1000000));
+  const char prefix[] = "uptime: ";
+  char line[sizeof("uptime: 4294967295 s\n") - 1U];
+  char *const end = line + sizeof(line);
+  char *begin = end;
+
+  /* Build the line backwards so the decimal number has no leading zeros. */
+  *--begin = '\n';
+  *--begin = 's';
+  *--begin = ' ';
+  do
+  {
+    *--begin = (char)('0' + seconds % 10U);
+    seconds /= 10U;
+  } while (seconds != 0U);
+
+  begin -= sizeof(prefix) - 1U;
+  memcpy(begin, prefix, sizeof(prefix) - 1U);
+  rtt_write_line(begin, (uint32_t)(end - begin));
+}
+
+static uint32_t fsm_print_uptime(uint32_t state, fsm_events_t events)
+{
+  if (have_event(events, Sys_Timeout) != 0U)
+  {
+    print_uptime();
+  }
+
+  return state;
+}
 
 /* USER CODE END 4 */
 
