@@ -47,9 +47,18 @@ and 8 µs logical ticks (125 kHz).
    active preset, programs its ELF, and verifies the write.
 3. The debugger stops at `main()`. Press **Continue** to run the firmware.
 
+### Flash and run without a debugger
+
+Install OpenOCD 0.12 or later and stop any OpenOCD instance already using
+ST-Link for RTT. In **Run and Debug** select **STM32F407: Flash and Run (ST-Link)**
+and press **F5**. This action builds the `Debug` preset, writes and verifies
+the ELF, resets the MCU to start the firmware, and releases ST-Link.
+The launch closes automatically after a successful write.
+
 ## View RTT in VS Code
 
-1. Stop the debug session to release ST-Link, then press **RESET** on the board.
+1. If you used **Flash and Debug**, stop the debug session and press **RESET**
+   on the board. After **Flash and Run**, the firmware is already running.
 2. Install OpenOCD 0.12 or later (`brew install open-ocd` on macOS). Open
    **Terminal → New Terminal** in VS Code and run this from the project root:
 

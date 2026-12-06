@@ -16,6 +16,14 @@
                     "imageFileName": "${command:st-stm32-ide-debug-launch.get-projects-binary-from-context1}"
                 }
             ]
+        },
+        {
+            "name": "STM32F407: Flash and Run (ST-Link)",
+            "type": "node-terminal",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Build STM32F407 Debug",
+            "command": "openocd -f interface/stlink-dap.cfg -c \"transport select dapdirect_swd\" -f target/stm32f4x.cfg -c \"gdb_port disabled; tcl_port disabled; telnet_port disabled; program build/Debug/kaos-rt-demo-stm32f407.elf verify reset exit\" && exit"
         }
     ]
 }

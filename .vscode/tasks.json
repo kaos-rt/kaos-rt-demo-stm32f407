@@ -1,0 +1,14 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build STM32F407 Debug",
+            "type": "cmake",
+            "command": "build",
+            "preset": "Debug",
+            "targets": [
+                "kaos-rt-demo-stm32f407"
+            ]
+        }
+    ]
+}
