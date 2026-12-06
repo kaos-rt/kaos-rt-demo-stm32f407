@@ -38,12 +38,20 @@ configured for a 1 µs count and has its global interrupt enabled. SysTick
 provides the HAL time base. KAOS-RT uses TIM2 for both microsecond uptime
 and 8 µs logical ticks (125 kHz).
 
-## View uptime
+## Flash from VS Code
 
-1. Flash the ELF and let the firmware run. End the IDE debug session so
-   OpenOCD can use ST-Link.
-2. Install OpenOCD 0.12 or later (`brew install open-ocd` on macOS).
-   Run this from the project root:
+1. Open the project root in VS Code with the STM32CubeIDE extension installed.
+   Select the `Debug` CMake preset and connect ST-Link to the board over SWD.
+2. In **Run and Debug**, select **STM32F407: Flash and Debug (ST-Link)** and
+   press **F5**. The [launch configuration](.vscode/launch.json) builds the
+   active preset, programs its ELF, and verifies the write.
+3. The debugger stops at `main()`. Press **Continue** to run the firmware.
+
+## View RTT in VS Code
+
+1. Stop the debug session to release ST-Link, then press **RESET** on the board.
+2. Install OpenOCD 0.12 or later (`brew install open-ocd` on macOS). Open
+   **Terminal → New Terminal** in VS Code and run this from the project root:
 
    ```sh
    openocd -f openocd-rtt.cfg
