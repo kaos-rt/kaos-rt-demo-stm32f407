@@ -1,3 +1,5 @@
+# Build the STM32F407 KAOS-RT demo with CubeMX-generated HAL sources.
+
 cmake_minimum_required(VERSION 3.22)
 
 #

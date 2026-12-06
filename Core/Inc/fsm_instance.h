@@ -1,3 +1,9 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * State machines and events for the STM32F407 uptime demo.
+ */
+
 #ifndef FSM_INSTANCE_H_
 #define FSM_INSTANCE_H_
 

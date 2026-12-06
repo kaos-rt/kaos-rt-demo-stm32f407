@@ -1,6 +1,10 @@
 /*
+ * SPDX-License-Identifier: Apache-2.0
+ *
  * KAOS-RT port for STM32F407 using STM32 HAL and CMSIS.
+ *
  * CubeMX configures TIM2 as a free-running 1 MHz counter.
+ * The port uses PRIMASK for critical sections and DWT for profiling.
  */
 
 #ifndef FSM_PORT_H_

@@ -1,7 +1,12 @@
 /*
- * The TIM2 update interrupt must be serviced within one counter cycle.
- * Read time from the foreground so the HAL callback cannot be interrupted
- * by a reader between clearing UIF and updating the overflow count.
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * KAOS-RT time source for STM32F407 using TIM2.
+ *
+ * TIM2 provides microsecond uptime and 8 us logical ticks.
+ * Service the update IRQ within one counter cycle. Time readers run
+ * in the foreground because HAL clears UIF before the callback
+ * updates the overflow count.
  */
 
 #include "fsm.h"

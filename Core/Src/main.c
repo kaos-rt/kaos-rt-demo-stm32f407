@@ -2,8 +2,10 @@
 /**
   ******************************************************************************
   * @file           : main.c
-  * @brief          : Main program body
+  * @brief          : KAOS-RT uptime demo with RTT output over SWD
   ******************************************************************************
+  * The KAOS-RT demo additions are licensed under Apache-2.0.
+  *
   * @attention
   *
   * Copyright (c) 2026 STMicroelectronics.
