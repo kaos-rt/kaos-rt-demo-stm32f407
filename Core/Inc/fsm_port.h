@@ -17,6 +17,24 @@
 
 #define FSM_PORT_WEAK __attribute__((weak))
 
+#if defined(FSM_PORT_BITBAND_EVENTS) && (FSM_PORT_BITBAND_EVENTS != 0) && (FSM_PROFILE_ENABLE == 0) && (!defined(FSM_PORT_ATOMIC_EVENTS) || (FSM_PORT_ATOMIC_EVENTS == 0))
+#define FSM_PORT_EVENT_TABLE_ATTR __attribute__((section(".bss.kaos_events")))
+#define FSM_PORT_HAS_SINGLE_EVENT_POST 1
+
+/* Defined by the linker script that places the event table in SRAM1/SRAM2. */
+extern const char __kaos_bitband_alias_base[];
+
+static inline void fsm_port_post_single_event(volatile uint32_t *pending, uint32_t event)
+{
+    const uintptr_t offset = (uintptr_t)pending - SRAM_BASE;
+    const uintptr_t alias = (uintptr_t)__kaos_bitband_alias_base + (offset << 5U) + (event << 2U);
+
+    /* Keep earlier application writes before publishing the event. */
+    __COMPILER_BARRIER();
+    *(volatile uint32_t *)alias = UINT32_C(1);
+}
+#endif
+
 typedef uint32_t fsm_irq_state_t;
 
 #ifdef __cplusplus
