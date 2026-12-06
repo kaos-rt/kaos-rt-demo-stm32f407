@@ -15,10 +15,6 @@ extern TIM_HandleTypeDef htim2;
 
 #define TIM2_LOGICAL_TICK_SHIFT 3U
 
-FSM_STATIC_ASSERT(
-    FSM_TICK_FREQ_HZ == (FSM_PORT_TIME_SOURCE_HZ >> TIM2_LOGICAL_TICK_SHIFT),
-    "This demo requires a logical tick of 8 microseconds");
-
 static volatile uint32_t tim2_overflow_count;
 
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)

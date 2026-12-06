@@ -17,8 +17,6 @@
 
 #define FSM_PORT_WEAK __attribute__((weak))
 
-#define FSM_PORT_TIME_SOURCE_HZ UINT32_C(1000000)
-
 typedef uint32_t fsm_irq_state_t;
 
 #ifdef __cplusplus
