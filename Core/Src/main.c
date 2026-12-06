@@ -21,6 +21,9 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include <stdbool.h>
+
+#include "fsm.h"
 
 /* USER CODE END Includes */
 
@@ -56,6 +59,45 @@ static void MX_TIM2_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+void fsm_port_time_init(void)
+{
+  static bool started;
+  RCC_ClkInitTypeDef clocks;
+  uint32_t flash_latency;
+
+  /* Restarting KAOS keeps the running TIM2 epoch. */
+  if (started)
+  {
+    return;
+  }
+
+  HAL_RCC_GetClockConfig(&clocks, &flash_latency);
+  uint32_t timer_clock_hz = HAL_RCC_GetPCLK1Freq();
+
+  /* On STM32F407, TIM2 gets twice PCLK1 when APB1 is divided. */
+  if (clocks.APB1CLKDivider != RCC_HCLK_DIV1)
+  {
+    timer_clock_hz *= 2U;
+  }
+
+  if (htim2.Init.CounterMode != TIM_COUNTERMODE_UP ||
+      htim2.Init.Period != UINT32_MAX ||
+      timer_clock_hz % FSM_PORT_TIME_SOURCE_HZ != 0U ||
+      timer_clock_hz / FSM_PORT_TIME_SOURCE_HZ != htim2.Init.Prescaler + 1U)
+  {
+    Error_Handler();
+  }
+
+  /* HAL timer initialization can leave an update flag pending. */
+  __HAL_TIM_CLEAR_FLAG(&htim2, TIM_FLAG_UPDATE);
+
+  if (HAL_TIM_Base_Start_IT(&htim2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  started = true;
+}
 
 /* USER CODE END 0 */
 
@@ -90,17 +132,16 @@ int main(void)
   MX_GPIO_Init();
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
+  start_fsm();
 
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  while (1)
-  {
+  main_fsm();
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-  }
   /* USER CODE END 3 */
 }
 
@@ -207,6 +248,7 @@ static void MX_GPIO_Init(void)
 
   /* GPIO Ports Clock Enable */
   __HAL_RCC_GPIOH_CLK_ENABLE();
+  __HAL_RCC_GPIOA_CLK_ENABLE();
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
