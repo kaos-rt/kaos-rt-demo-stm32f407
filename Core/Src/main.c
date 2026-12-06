@@ -115,9 +115,11 @@ static struct
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
-static void MX_DMA_Init(void);
 static void MX_TIM2_Init(void);
+#if (KAOS_PRINTF_UART != 0)
+static void MX_DMA_Init(void);
 static void MX_USART1_UART_Init(void);
+#endif
 /* USER CODE BEGIN PFP */
 static uint32_t fsm_print_uptime(uint32_t state, fsm_events_t events);
 
@@ -157,11 +159,10 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_TIM2_Init();
-  if (KAOS_PRINTF_UART != 0)
-  {
-    MX_DMA_Init();
-    MX_USART1_UART_Init();
-  }
+#if (KAOS_PRINTF_UART != 0)
+  MX_DMA_Init();
+  MX_USART1_UART_Init();
+#endif
   /* USER CODE BEGIN 2 */
   /* Pass each complete line to _write(). */
   (void)setvbuf(stdout, stdout_line, _IOLBF, sizeof(stdout_line));
@@ -270,6 +271,7 @@ static void MX_TIM2_Init(void)
 
 }
 
+#if (KAOS_PRINTF_UART != 0)
 /**
   * @brief USART1 Initialization Function
   * @param None
@@ -318,6 +320,7 @@ static void MX_DMA_Init(void)
   HAL_NVIC_EnableIRQ(DMA2_Stream7_IRQn);
 
 }
+#endif
 
 /**
   * @brief GPIO Initialization Function
