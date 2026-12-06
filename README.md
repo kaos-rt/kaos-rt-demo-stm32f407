@@ -38,6 +38,11 @@ configured for a 1 µs count and has its global interrupt enabled. SysTick
 provides the HAL time base. KAOS-RT uses TIM2 for both microsecond uptime
 and 8 µs logical ticks (125 kHz).
 
+With profiling disabled, `append_event()` uses SRAM bit-band by default
+to set a single event. Posting a mask and taking pending events still
+use IRQ masking. Configure with `-DKAOS_BITBAND_EVENTS=OFF` to use IRQ
+masking when posting a single event as well.
+
 ## Flash from VS Code
 
 1. Open the project root in VS Code with the STM32CubeIDE extension installed.
