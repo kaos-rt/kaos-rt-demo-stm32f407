@@ -31,6 +31,27 @@ The build was verified with GNU Tools for STM32 (GCC 15.3.1). The output is
 `build/Debug/kaos-rt-demo-stm32f407.elf`. Use the `Release` preset for an optimized
 build.
 
+### Kernel footprint
+
+GNU Tools for STM32 15.3.1, `Release` (`-Os`), profiling off, one state machine
+and one timer. Both builds use SRAM bit-band by default.
+
+| Size in bytes | RTT | USART1 DMA |
+| --- | ---: | ---: |
+| Kernel Flash in the demo | **774** | **818** |
+| Kernel Flash with the full API | 1,058 | 1,074 |
+| Kernel Flash with the full API and bit-band disabled | 1,062 | 1,078 |
+| Static kernel RAM | **52** | **52** |
+| Complete demo image (`.bin`) | 10,536 | 13,860 |
+
+Kernel size in the demo comes from the linker map for `fsm.c` after unused
+functions are removed.
+The full API rows retain all public functions. The USART build adds the
+`Sys_UartTxDone` event. Static RAM excludes the stack and application buffers.
+
+Each additional state machine costs 12 bytes of RAM and each timer slot costs
+24 bytes. The free-slot bitmap grows by 4 bytes at slots 33, 65, 97 and so on.
+
 ## Board configuration
 
 Open [the .ioc file](kaos-rt-demo-stm32f407.ioc) in STM32CubeMX to edit the board
