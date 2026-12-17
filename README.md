@@ -38,11 +38,11 @@ and one timer. Both builds use SRAM bit-band by default.
 
 | Size in bytes | RTT | USART1 DMA |
 | --- | ---: | ---: |
-| Kernel Flash in the demo | **774** | **818** |
-| Kernel Flash with the full API | 1,058 | 1,074 |
-| Kernel Flash with the full API and bit-band disabled | 1,062 | 1,078 |
+| Kernel Flash in the demo | **818** | **858** |
+| Kernel Flash with the full API | 1,242 | 1,258 |
+| Kernel Flash with the full API and bit-band disabled | 1,246 | 1,262 |
 | Static kernel RAM | **52** | **52** |
-| Complete demo image (`.bin`) | 10,536 | 13,860 |
+| Complete demo image (`.bin`) | 10,580 | 13,900 |
 
 Kernel size in the demo comes from the linker map for `fsm.c` after unused
 functions are removed.
